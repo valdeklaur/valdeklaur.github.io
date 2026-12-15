@@ -65,8 +65,10 @@ main{padding:22px 0 80px}
 .prow .m{color:var(--muted);font-size:.88rem;display:flex;flex-wrap:wrap;gap:4px 12px}
 .tag{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--bg);font-size:.8rem}
 .tag.sold{background:#fbe7df;color:var(--danger)}
+.tag.hid{background:#e8e6f2;color:#3b3670}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .price{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
-@media (max-width:640px){.prow{grid-template-columns:auto 52px minmax(0,1fr);}.prow .th{width:52px;height:52px}.prow .price{grid-column:3}.prow>.btn{grid-column:1/-1}}
+@media (max-width:640px){.prow{grid-template-columns:auto 52px minmax(0,1fr);}.prow .th{width:52px;height:52px}.prow .price{grid-column:3}.prow>.acts{grid-column:1/-1;justify-content:stretch}.prow>.acts .btn{flex:1}}
 
 /* Toote vorm */
 .modal{position:fixed;inset:0;z-index:30;background:#0007;display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
@@ -300,9 +302,11 @@ main{padding:22px 0 80px}
   }
   function renderCatFilter() {
     const names = catNames();
-    if (sf && !names.some(c => c.toLowerCase() === sf)) sf = '';
+    if (sf && sf !== '__hidden' && !names.some(c => c.toLowerCase() === sf)) sf = '';
+    const nHidden = data.products.filter(p => p.visible === false).length;
     $('catFilter').innerHTML = `<button data-sf="" aria-pressed="${!sf}">Kõik</button>` + names.map(c =>
-      `<button data-sf="${esc(c.toLowerCase())}" aria-pressed="${sf === c.toLowerCase()}"><span class="cdot" style="background:${catColor(c)}"></span>${esc(c)}</button>`).join('');
+      `<button data-sf="${esc(c.toLowerCase())}" aria-pressed="${sf === c.toLowerCase()}"><span class="cdot" style="background:${catColor(c)}"></span>${esc(c)}</button>`).join('') +
+      `<button data-sf="__hidden" aria-pressed="${sf === '__hidden'}">Peidetud (${nHidden})</button>`;
     $('pCat').innerHTML = names.map(c => `<option>${esc(c)}</option>`).join('');
   }
 
@@ -317,7 +321,7 @@ main{padding:22px 0 80px}
   const sorted = () => data.products.slice().sort((a, b) => a.order - b.order);
   const ckey = p => String(p.category || '').trim().toLowerCase();
   function renderProducts() {
-    const list = sorted().filter(p => !sf || ckey(p) === sf);
+    const list = sorted().filter(p => !sf || (sf === '__hidden' ? p.visible === false : ckey(p) === sf));
     $('plist').innerHTML = list.length ? list.map(p => {
       const st = p.stock === '' || p.stock == null ? '' : Number(p.stock);
       return `<div class="prow${p.visible === false ? ' hidden-p' : ''}">
@@ -326,9 +330,10 @@ main{padding:22px 0 80px}
         <div><div class="t">${esc(p.title) || '(pealkirjata)'}</div>
           <div class="m">${p.category ? `<span><span class="cdot" style="background:${catColor(p.category)}"></span>${esc(p.category)}</span>` : '<span class="tag sold">kategooria puudub</span>'}<span><span class="dot ${p.store}"></span>${esc(SNAME[p.store] || p.store)}</span>
           ${st === '' ? '<span>laos: piiramatu</span>' : st === 0 ? '<span class="tag sold">Müüdud</span>' : `<span>laos: ${st} tk</span>`}
-          ${p.video ? '<span>▶ video</span>' : ''}${p.visible === false ? '<span>peidetud</span>' : ''}<span>${(p.images || []).length} pilti</span></div></div>
+          ${p.video ? '<span>▶ video</span>' : ''}${p.visible === false ? '<span class="tag hid">Peidetud – poes ei näe</span>' : ''}<span>${(p.images || []).length} pilti</span></div></div>
         <span class="price">${eur(p.price)}</span>
-        <button class="btn ghost small" data-edit="${esc(p.id)}">Muuda</button></div>`;
+        <div class="acts"><button class="btn ghost small" data-vis="${esc(p.id)}">${p.visible === false ? 'Näita poes' : 'Peida'}</button>
+        <button class="btn ghost small" data-edit="${esc(p.id)}">Muuda</button></div></div>`;
     }).join('') : '<div class="empty">Tooteid veel ei ole. Vajuta „+ Lisa uus toode“.</div>';
   }
   $('catFilter').addEventListener('click', e => {
@@ -338,6 +343,15 @@ main{padding:22px 0 80px}
   });
   $('plist').addEventListener('click', e => {
     const ed = e.target.closest('[data-edit]'); if (ed) return openEditor(data.products.find(p => p.id === ed.dataset.edit));
+    // peida / näita poes – toode jääb halduses alles
+    const vb = e.target.closest('[data-vis]');
+    if (vb) {
+      const p = data.products.find(x => x.id === vb.dataset.vis); if (!p) return;
+      p.visible = p.visible === false; vb.disabled = true;
+      renderCatFilter(); renderProducts();
+      return api('saveProduct', { product: p }).then(() => toast(p.visible ? '„' + p.title + '“ on jälle poes nähtav.' : '„' + p.title + '“ on peidetud. Poes seda ei näe, halduses on see alles.'))
+        .catch(err => { p.visible = !p.visible; renderCatFilter(); renderProducts(); fail(err); });
+    }
     const mv = e.target.closest('[data-mv]'); if (!mv) return;
     // liigutatakse sama kategooria sees
     const all = sorted(), me = all.find(p => p.id === mv.dataset.id);
