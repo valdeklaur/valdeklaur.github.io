@@ -143,6 +143,8 @@ h1,h2,h3{margin:0;line-height:1.05;font-weight:600;text-wrap:balance}
 .card-body{display:flex;flex-direction:column;gap:4px;padding:14px 16px 16px;flex:1}
 .card-title{font-size:1.15rem;font-weight:500;line-height:1.2;margin:0}
 .card-title button{all:unset;cursor:pointer}
+.author{display:block;margin-top:1px;font-size:.82rem;color:var(--muted);letter-spacing:.01em}
+.d-author{margin:-8px 0 0;font-size:.95rem;color:var(--muted)}
 .card-title button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .card-foot{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .price{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -313,6 +315,7 @@ body.has-mbar .foot{padding-bottom:110px}
       <div class="d-top"><span class="cat-tag" id="dCat"></span>
         <button class="x" id="dClose" aria-label="Sulge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <h2 id="dTitle"></h2>
+      <p class="d-author" id="dAuthor"></p>
       <div class="price d-price" id="dPrice"></div>
       <p class="d-desc" id="dDesc"></p>
       <div class="d-buy">
@@ -378,6 +381,8 @@ body.has-mbar .foot{padding-bottom:110px}
 
   const findP = id => products.find(p => p.id === id) || null;
   const maxQty = p => p.stock == null ? 99 : Math.max(0, p.stock);
+  // toote autor (halduses „Tegija“): nimi tuleb seadetest
+  const authorOf = p => p.store === 'liina' ? (settings.liina_nimi || 'Liina Le Laur') : (settings.valdek_nimi || 'Valdek Laur');
   const catOf = p => cats.find(c => c.key === p.cat) || cats[0];
   const saveCart = () => ls.set('vl3_cart', cart);
   function cartLines() {
@@ -463,6 +468,7 @@ body.has-mbar .foot{padding-bottom:110px}
       </button>
       <div class="card-body">
         <h3 class="card-title"><button data-open="${esc(p.id)}">${esc(p.title)}</button></h3>
+        <span class="author">${esc(authorOf(p))}</span>
         <div class="card-foot"><span class="price">${eur(p.price)}</span>
           ${sold ? '<button class="add" disabled>Müüdud</button>' : `<button class="add" data-add="${esc(p.id)}">Lisa korvi</button>`}</div>
       </div></article>`;
@@ -630,7 +636,7 @@ body.has-mbar .foot{padding-bottom:110px}
       const c = catOf(l.p), max = maxQty(l.p);
       return `<li class="citem" style="--c:${c.color};--on:${c.on}" data-pid="${esc(l.p.id)}">${imgTag(l.p.images[0], 240, '', 'cthumb')}
         <div class="citem-main"><div class="citem-top"><h3>${esc(l.p.title)}</h3><span class="lsum">${eur(l.sum)}</span></div>
-        <span class="cat-tag"><i></i>${esc(c.name)} · ${eur(l.p.price)} / tk${l.p.stock === 1 ? ' · ainueksemplar' : ''}</span>
+        <span class="cat-tag"><i></i>${esc(c.name)} · ${esc(authorOf(l.p))} · ${eur(l.p.price)} / tk${l.p.stock === 1 ? ' · ainueksemplar' : ''}</span>
         <div class="citem-row">${max > 1 ? `<div class="stepper" role="group" aria-label="Kogus"><button type="button" data-cstep="-1" data-pid="${esc(l.p.id)}" aria-label="Vähenda">−</button><output>${l.qty}</output><button type="button" data-cstep="1" data-pid="${esc(l.p.id)}" aria-label="Suurenda">+</button></div>` : '<span></span>'}
         <button type="button" class="remove" data-remove="${esc(l.p.id)}">Eemalda</button></div></div></li>`;
     }).join('');
@@ -666,7 +672,7 @@ body.has-mbar .foot{padding-bottom:110px}
     const c = catOf(p);
     $('detail').style.setProperty('--c', c.color);
     $('dCat').innerHTML = '<i></i>' + esc(c.name);
-    $('dTitle').textContent = p.title; $('dDesc').textContent = p.description; $('dPrice').textContent = eur(p.price);
+    $('dTitle').textContent = p.title; $('dAuthor').textContent = 'Autor: ' + authorOf(p); $('dDesc').textContent = p.description; $('dPrice').textContent = eur(p.price);
     const m = mediaList(p), many = m.length > 1, max = maxQty(p);
     $('dArrows').hidden = !many; $('dThumbs').hidden = !many;
     $('dThumbs').innerHTML = many ? m.map((x, i) => `<button type="button" data-thumb="${i}" aria-label="${x.type === 'video' ? 'Video' : 'Pilt ' + (i + 1)}">${x.type === 'img' ? imgTag(x.ref, 160, '') : (p.images[0] ? imgTag(p.images[0], 160, '') : '') + '<span class="play">' + PLAY + '</span>'}</button>`).join('') : '';
