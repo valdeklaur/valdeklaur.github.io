@@ -214,6 +214,7 @@ main{padding:22px 0 80px}
     <p class="err" id="pErr" hidden></p>
     <div class="panel-foot">
       <button type="button" class="btn danger" id="pDelete">Kustuta toode</button>
+      <button type="button" class="btn ghost" id="pCopy">Tee koopia</button>
       <button type="button" class="btn ghost" data-close>Tühista</button>
       <button type="submit" class="btn" id="pSave">Salvesta</button>
     </div>
@@ -332,7 +333,7 @@ main{padding:22px 0 80px}
           ${st === '' ? '<span>laos: piiramatu</span>' : st === 0 ? '<span class="tag sold">Müüdud</span>' : `<span>laos: ${st} tk</span>`}
           ${p.video ? '<span>▶ video</span>' : ''}${p.visible === false ? '<span class="tag hid">Peidetud – poes ei näe</span>' : ''}<span>${(p.images || []).length} pilti</span></div></div>
         <span class="price">${eur(p.price)}</span>
-        <div class="acts"><button class="btn ghost small" data-vis="${esc(p.id)}">${p.visible === false ? 'Näita poes' : 'Peida'}</button>
+        <div class="acts"><button class="btn ghost small" data-dup="${esc(p.id)}">Kopeeri</button><button class="btn ghost small" data-vis="${esc(p.id)}">${p.visible === false ? 'Näita poes' : 'Peida'}</button>
         <button class="btn ghost small" data-edit="${esc(p.id)}">Muuda</button></div></div>`;
     }).join('') : '<div class="empty">Tooteid veel ei ole. Vajuta „+ Lisa uus toode“.</div>';
   }
@@ -343,6 +344,7 @@ main{padding:22px 0 80px}
   });
   $('plist').addEventListener('click', e => {
     const ed = e.target.closest('[data-edit]'); if (ed) return openEditor(data.products.find(p => p.id === ed.dataset.edit));
+    const du = e.target.closest('[data-dup]'); if (du) return openEditor(data.products.find(p => p.id === du.dataset.dup), true);
     // peida / näita poes – toode jääb halduses alles
     const vb = e.target.closest('[data-vis]');
     if (vb) {
@@ -366,10 +368,12 @@ main{padding:22px 0 80px}
   $('newProduct').addEventListener('click', () => openEditor(null));
 
   /* ---------- Toote vorm ---------- */
-  function openEditor(p) {
+  // copy = true: avab toote koopia (uus toode samade andmete ja piltidega; video jääb välja)
+  function openEditor(p, copy) {
     const names = catNames(), pre = names.find(c => c.toLowerCase() === sf) || names[0] || '';
     editing = p ? JSON.parse(JSON.stringify(p)) : { id: '', store: 'valdek', category: pre, title: '', description: '', price: '', stock: 1, images: [], video: '', visible: true };
-    $('pfTitle').textContent = p ? 'Muuda toodet' : 'Uus toode';
+    if (copy) { editing.id = ''; editing.title = (editing.title || '') + ' (koopia)'; editing.video = ''; delete editing.row; delete editing.order; }
+    $('pfTitle').textContent = copy ? 'Koopia: ' + p.title : p ? 'Muuda toodet' : 'Uus toode';
     document.querySelector(`input[name=store][value="${editing.store}"]`).checked = true;
     if (editing.category && !names.some(c => c.toLowerCase() === editing.category.toLowerCase())) $('pCat').insertAdjacentHTML('beforeend', `<option>${esc(editing.category)}</option>`);
     $('pCat').value = names.find(c => c.toLowerCase() === String(editing.category).toLowerCase()) || editing.category;
@@ -377,10 +381,17 @@ main{padding:22px 0 80px}
     $('pPrice').value = editing.price === '' ? '' : String(editing.price).replace('.', ',');
     $('pStock').value = editing.stock === '' || editing.stock == null ? '' : editing.stock;
     $('pVisible').checked = editing.visible !== false;
-    $('pDelete').hidden = !p; $('pErr').hidden = true;
+    const existing = !!(p && !copy);
+    $('pDelete').hidden = !existing; $('pCopy').hidden = !existing; $('pErr').hidden = true;
     renderImgs(); renderVideo(editing.video ? videoSrc(editing.video) : '');
-    $('editor').hidden = false; dirty = false; $('pTitle').focus();
+    $('editor').hidden = false; dirty = !!copy; $('pTitle').focus();
+    if (copy) { $('pTitle').select(); toast('Koopia on avatud. Muuda, mida vaja, ja vajuta Salvesta. Video koopiasse ei tule.'); }
   }
+  $('pCopy').addEventListener('click', () => {
+    if (dirty && !confirmLeave()) return;
+    const orig = data.products.find(x => x.id === editing.id); if (!orig) return;
+    dirty = false; openEditor(orig, true);
+  });
   function closeEditor() {
     if (uploads) return toast('Oota, kuni üleslaadimine lõpeb.', true);
     if (dirty && !confirmLeave()) return;
