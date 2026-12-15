@@ -129,7 +129,7 @@ h1,h2,h3{margin:0;line-height:1.05;font-weight:600;text-wrap:balance}
 .card{display:flex;flex-direction:column;background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:0 1px 0 #0b08350d,0 6px 18px -12px #0b083540;transition:transform .35s var(--ease),box-shadow .35s}
 .card:hover{transform:translateY(-3px);box-shadow:0 16px 30px -20px #0b083566}
 .media{position:relative;aspect-ratio:1;background:color-mix(in srgb,var(--c) 14%,var(--card));overflow:hidden;cursor:pointer;border:0;padding:0;width:100%;display:block}
-.media img,.media video,.media .noimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:8%}
+.media img,.media video,.media .noimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;padding:0}
 .media video{object-fit:cover;padding:0;opacity:0;transition:opacity .35s}
 .media.playing video{opacity:1}
 .media img{transition:transform .6s var(--ease)}
@@ -392,12 +392,16 @@ body.has-mbar .foot{padding-bottom:110px}
   }
 
   /* ---------- Andmed ---------- */
-  function buildCats() {
+  // onlyFilled = true: tühja kategooriat (ilma nähtavate toodeteta) ei näidata ja tal pole ka triipu.
+  // Värv jääb kategooria omaks (seadetes oleva järjekorra järgi), ka siis, kui mõni kategooria on peidus.
+  function buildCats(onlyFilled) {
     const names = String(settings.kategooriad || DEFAULT_CATS).split(',').map(s => s.trim()).filter(Boolean);
     cats = names.map(n => ({ name: n, key: n.toLowerCase() }));
     // tundmatu kategooriaga tooted saavad oma triibu lõppu
     products.forEach(p => { if (!cats.some(c => c.key === p.cat)) cats.push({ name: p.category || 'Muu', key: p.cat }); });
-    cats.forEach((c, i) => { c.i = i; c.color = COLORS[i % COLORS.length]; c.on = onColor(c.color); });
+    cats.forEach((c, i) => { c.color = COLORS[i % COLORS.length]; c.on = onColor(c.color); });
+    if (onlyFilled) cats = cats.filter(c => products.some(p => p.cat === c.key));
+    cats.forEach((c, i) => { c.i = i; });
   }
   function apply(data) {
     settings = Object.assign({}, settings, data.settings || {});
@@ -407,7 +411,7 @@ body.has-mbar .foot{padding-bottom:110px}
       images: (p.images || []).filter(Boolean), video: String(p.video || '').trim(),
       stock: p.stock === '' || p.stock == null ? null : Math.max(0, Math.floor(num(p.stock))), order: num(p.order), visible: p.visible !== false
     })).filter(p => p.visible).sort((a, b) => a.order - b.order);
-    buildCats();
+    buildCats(true);
     const before = cart.length; cart = cart.filter(it => findP(it.id)); if (cart.length !== before) saveCart();
     loaded = true;
     renderHead(); renderShop(); if (view === 'cart') renderCart(); updateCartBits();
@@ -438,6 +442,7 @@ body.has-mbar .foot{padding-bottom:110px}
   /* ---------- Tooted kategooriate kaupa ---------- */
   function renderShop() {
     if (!loaded) return;
+    if (!cats.length) { $('shop').innerHTML = '<section class="cat pad"><p class="empty-cat">Tooted tulevad varsti.</p></section>'; setupVideos(); draw(); return; }
     $('shop').innerHTML = cats.map(c => {
       const list = products.filter(p => p.cat === c.key);
       return `<section class="cat pad" id="cat-${c.i}" data-ci="${c.i}" style="--c:${c.color};--on:${c.on}" aria-labelledby="ch-${c.i}">
@@ -476,7 +481,7 @@ body.has-mbar .foot{padding-bottom:110px}
   const svgNS = 'http://www.w3.org/2000/svg';
   let geo = null;
   function measure() {
-    const W = document.documentElement.clientWidth, m = W < 760, n = Math.max(1, cats.length || 4);
+    const W = document.documentElement.clientWidth, m = W < 760, n = loaded ? cats.length : (cats.length || 4);
     // triibud on kogu pikkuses ühepaksused
     const g = m ? { L: 12, w: 5, gap: 4, band: 60, r: 8 }
                 : { L: 36, w: 10, gap: 8, band: 92, r: 12 };
